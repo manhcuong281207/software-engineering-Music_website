@@ -11,9 +11,9 @@ Dự án Bài tập lớn môn **Công nghệ phần mềm** — Nhóm **CatGPT*
 
 | STT | Họ và tên | Mã sinh viên | Vai trò chính | Tài khoản GitHub |
 | :-: | :--- | :---: | :--- | :--- |
-| 1 | Nguyễn Mạnh Cường | `bit250052` | Tech Lead / Product Owner / Backend | `@manhcuong281207` |
+| 1 | Nguyễn Mạnh Cường | `bit250052` | Tech Lead / Product Owner / Fullstack | `@manhcuong281207` |
 | 2 | Tạ Hoàng Hải | `bit250125` | Backend Developer / QA Tester | `@tahoanghaip-hub` |
-| 3 | Nguyễn Xuân Bách | `bit250037` | Scrum Master / Frontend Developer | `@nbach5176-tech` |
+| 3 | Nguyễn Xuân Bách | `bit250037` | Frontend Developer | `@nbach5176-tech` |
 | 4 | Hoàng Thiên Bảo | `bit250044` | Frontend Developer | `@AbcxyzMewmew` |
 | 5 | Hoàng Quốc Anh | `bit252134` | Frontend Developer | `@QuocAnhh124` |
 
