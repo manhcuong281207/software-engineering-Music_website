@@ -1,5 +1,6 @@
 server:
     port: ${SERVER_PORT:${PORT:8083}}
+    forward-headers-strategy: framework
 spring:
     config:
         import: optional:file:.env[.properties]
@@ -33,3 +34,18 @@ cloudinary:
     cloud-name: ${CLOUDINARY_CLOUD_NAME}
     api-key: ${CLOUDINARY_API_KEY}
     api-secret: ${CLOUDINARY_API_SECRET}
+
+services:
+    catalog-service:
+        url: ${CATALOG_SERVICE_URL:http://localhost:8081}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health
+    endpoint:
+        health:
+            show-details: never
+            probes:
+                enabled: true

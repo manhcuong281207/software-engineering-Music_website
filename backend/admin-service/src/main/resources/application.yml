@@ -1,5 +1,6 @@
 server:
     port: ${SERVER_PORT:${PORT:8084}}
+    forward-headers-strategy: framework
 spring:
     config:
         import: optional:file:.env[.properties]
@@ -34,3 +35,14 @@ artists:
 internal:
     api:
         secret: ${INTERNAL_API_SECRET}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health
+    endpoint:
+        health:
+            show-details: never
+            probes:
+                enabled: true

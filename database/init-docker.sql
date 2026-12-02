@@ -1,4 +1,4 @@
-﻿-- Enable Extensions
+-- Enable Extensions
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
 -- Create Schemas
