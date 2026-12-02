@@ -1,31 +1,31 @@
 server:
-    port: ${SERVER_PORT}
+    port: ${SERVER_PORT:${PORT:8081}}
     tomcat:
-        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT}
+        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:120000}
 spring:
     config:
         import: optional:file:.env[.properties]
     application:
-        name: ${SPRING_APPLICATION_NAME}
+        name: ${SPRING_APPLICATION_NAME:catalog-service}
     kafka:
-        bootstrap-servers: ${KAFKA_SERVERS}
+        bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     servlet:
         multipart:
-            max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
-            max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
+            max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:50MB}
+            max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:50MB}
     datasource:
         password: ${DB_PASSWORD}
-        url: ${DB_URL}
-        username: ${DB_USERNAME}
+        url: ${DB_URL:jdbc:postgresql://localhost:5432/mc_music_db?currentSchema=mc_music_catalog_schema}
+        username: ${DB_USERNAME:postgres}
     jpa:
-        database: ${JPA_DATABASE}
-        database-platform: ${JPA_DATABASE_PLATFORM}
+        database: ${JPA_DATABASE:POSTGRESQL}
+        database-platform: ${JPA_DATABASE_PLATFORM:org.hibernate.dialect.PostgreSQLDialect}
         hibernate:
-            ddl-auto: ${JPA_DDL_AUTO}
+            ddl-auto: ${JPA_DDL_AUTO:update}
         properties:
             hibernate:
-                format_sql: ${JPA_FORMAT_SQL}
-        show-sql: ${JPA_SHOW_SQL}
+                format_sql: ${JPA_FORMAT_SQL:true}
+        show-sql: ${JPA_SHOW_SQL:true}
 
 jwt:
     secret:
@@ -40,7 +40,7 @@ cloudinary:
 
 artists:
     service:
-        url: ${ARTISTS_SERVICE_URL}
+        url: ${ARTISTS_SERVICE_URL:http://localhost:8083}
 
 internal:
     api:
