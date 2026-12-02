@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend-shared:
-    name: Backend Shared Auth Lib
+  backend:
+    name: Backend (Gradle Test Suite)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -27,64 +27,52 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            backend/shared-auth-lib/build.gradle
-            backend/shared-auth-lib/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Test shared-auth-lib
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test & publish shared-auth-lib
         working-directory: backend/shared-auth-lib
+        run: |
+          chmod +x gradlew
+          ./gradlew test publishToMavenLocal --no-daemon
+
+      - name: Test api-gateway
+        working-directory: backend/api-gateway
         run: |
           chmod +x gradlew
           ./gradlew test --no-daemon
 
-  backend-services:
-    name: Backend (${{ matrix.service }})
-    needs: backend-shared
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service:
-          - api-gateway
-          - catalog-service
-          - users-service
-          - artists-service
-          - admin-service
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            backend/shared-auth-lib/build.gradle
-            backend/${{ matrix.service }}/build.gradle
-            backend/${{ matrix.service }}/gradle/wrapper/gradle-wrapper.properties
-
-      - name: Publish shared-auth-lib to Maven Local
-        if: matrix.service != 'api-gateway'
-        working-directory: backend/shared-auth-lib
-        run: |
-          chmod +x gradlew
-          ./gradlew publishToMavenLocal --no-daemon
-
-      - name: Run unit tests (${{ matrix.service }})
-        working-directory: backend/${{ matrix.service }}
+      - name: Test catalog-service
+        working-directory: backend/catalog-service
         run: |
           chmod +x gradlew
           ./gradlew test --no-daemon
 
-      - name: Upload test reports on failure
+      - name: Test users-service
+        working-directory: backend/users-service
+        run: |
+          chmod +x gradlew
+          ./gradlew test --no-daemon
+
+      - name: Test artists-service
+        working-directory: backend/artists-service
+        run: |
+          chmod +x gradlew
+          ./gradlew test --no-daemon
+
+      - name: Test admin-service
+        working-directory: backend/admin-service
+        run: |
+          chmod +x gradlew
+          ./gradlew test --no-daemon
+
+      - name: Upload backend test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ matrix.service }}
-          path: backend/${{ matrix.service }}/build/reports/tests/
+          name: backend-test-reports
+          path: backend/*/build/reports/tests/
 
   frontend:
     name: Frontend (${{ matrix.app }})
@@ -122,11 +110,12 @@ jobs:
   docker-verify:
     name: Docker (${{ matrix.target.name }})
     needs:
-      - backend-services
+      - backend
       - frontend
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         target:
           - name: api-gateway
