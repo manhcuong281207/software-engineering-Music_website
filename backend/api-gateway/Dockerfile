@@ -1,10 +1,17 @@
-# Stage 1: Build the application
+# Stage 1: Build api-gateway
 FROM eclipse-temurin:17-jdk AS builder
 WORKDIR /workspace
 
-COPY api-gateway/ api-gateway/
+COPY api-gateway/gradle/ api-gateway/gradle/
+COPY api-gateway/gradlew api-gateway/build.gradle api-gateway/settings.gradle api-gateway/
 WORKDIR /workspace/api-gateway
-RUN chmod +x gradlew && ./gradlew bootJar -x test --no-daemon
+RUN chmod +x gradlew
+
+COPY api-gateway/src/ src/
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew bootJar -x test --no-daemon && \
+    JAR_FILE=$(find build/libs -maxdepth 1 -name "*.jar" ! -name "*-plain.jar" | head -n 1) && \
+    test -n "$JAR_FILE" && cp "$JAR_FILE" /workspace/app.jar
 
 # Stage 2: Minimal Runtime
 FROM eclipse-temurin:17-jre-alpine
@@ -12,10 +19,12 @@ WORKDIR /app
 
 # Tạo non-root user cho mục đích bảo mật
 RUN addgroup -S spring && adduser -S spring -G spring
+
+# Copy duy nhất file bootJar thực thi
+COPY --from=builder --chown=spring:spring /workspace/app.jar /app/app.jar
 USER spring:spring
 
-# Copy file bootJar thực thi (loại trừ file plain jar)
-COPY --from=builder /workspace/api-gateway/build/libs/*[!plain].jar app.jar
-
 EXPOSE 8686
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=45s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:8686/actuator/health >/dev/null 2>&1 || exit 1
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/urandom", "-jar", "/app/app.jar"]

@@ -1,5 +1,11 @@
 name: mc-music-platform
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # ────────────────────────────────────────────────────────────────────────────
   # 1. HẠ TẦNG CƠ SỞ DỮ LIỆU & MESSAGE BROKER
@@ -8,6 +14,7 @@ services:
     image: postgres:15-alpine
     container_name: postgres-db
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-12123456}
@@ -21,7 +28,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-mc_music_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 10s
     networks:
       - mc_music_network
@@ -30,6 +37,7 @@ services:
     image: apache/kafka:3.7.0
     container_name: kafka
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${KAFKA_PORT:-9092}:9092"
     environment:
@@ -63,15 +71,30 @@ services:
       dockerfile: users-service/Dockerfile
     container_name: users-service
     restart: unless-stopped
-    env_file:
-      - ./backend/users-service/.env
+    logging: *default-logging
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_users_schema
+      - DB_USERNAME=${DB_USERNAME:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-}
+      - JWT_SECRET=${JWT_SECRET_USER:-}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
       - CATALOG_SERVICE_URL=http://catalog-service:8081
       - ARTIST_SERVICE_URL=http://artists-service:8083
       - KAFKA_SERVERS=kafka:29092
     ports:
-      - "8082:8082"
+      - "${USERS_SERVICE_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -86,13 +109,29 @@ services:
       dockerfile: artists-service/Dockerfile
     container_name: artists-service
     restart: unless-stopped
-    env_file:
-      - ./backend/artists-service/.env
+    logging: *default-logging
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_artists_schema
+      - DB_USERNAME=${DB_USERNAME:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-}
+      - JWT_SECRET=${JWT_SECRET_ARTIST:-}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
+      - CATALOG_SERVICE_URL=http://catalog-service:8081
       - KAFKA_SERVERS=kafka:29092
     ports:
-      - "8083:8083"
+      - "${ARTISTS_SERVICE_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -107,14 +146,26 @@ services:
       dockerfile: admin-service/Dockerfile
     container_name: admin-service
     restart: unless-stopped
-    env_file:
-      - ./backend/admin-service/.env
+    logging: *default-logging
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_admin_schema
+      - DB_USERNAME=${DB_USERNAME:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-}
+      - JWT_SECRET=${JWT_SECRET_ADMIN:-}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
       - USERS_SERVICE_URL=http://users-service:8082
       - ARTISTS_SERVICE_URL=http://artists-service:8083
     ports:
-      - "8084:8084"
+      - "${ADMIN_SERVICE_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -127,14 +178,29 @@ services:
       dockerfile: catalog-service/Dockerfile
     container_name: catalog-service
     restart: unless-stopped
-    env_file:
-      - ./backend/catalog-service/.env
+    logging: *default-logging
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_catalog_schema
+      - DB_USERNAME=${DB_USERNAME:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-}
+      - JWT_SECRET_USER=${JWT_SECRET_USER:-}
+      - JWT_SECRET_ARTIST=${JWT_SECRET_ARTIST:-}
+      - JWT_SECRET_ADMIN=${JWT_SECRET_ADMIN:-}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
       - ARTISTS_SERVICE_URL=http://artists-service:8083
       - KAFKA_SERVERS=kafka:29092
     ports:
-      - "8081:8081"
+      - "${CATALOG_SERVICE_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -152,26 +218,33 @@ services:
       dockerfile: api-gateway/Dockerfile
     container_name: api-gateway
     restart: unless-stopped
-    env_file:
-      - ./backend/api-gateway/.env
+    logging: *default-logging
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       - SERVICE_URI_USERS=http://users-service:8082
       - SERVICE_URI_CATALOG=http://catalog-service:8081
       - SERVICE_URI_ARTISTS=http://artists-service:8083
       - SERVICE_URI_ADMIN=http://admin-service:8084
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:5171,http://localhost:5172,http://localhost:5173,http://127.0.0.1:5171,http://127.0.0.1:5172,http://127.0.0.1:5173}
     ports:
       - "${GATEWAY_PORT:-8686}:8686"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8686/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - mc_music_network
     depends_on:
       users-service:
-        condition: service_started
+        condition: service_healthy
       artists-service:
-        condition: service_started
+        condition: service_healthy
       admin-service:
-        condition: service_started
+        condition: service_healthy
       catalog-service:
-        condition: service_started
+        condition: service_healthy
 
   # ────────────────────────────────────────────────────────────────────────────
   # 4. TẦNG GIAO DIỆN NGƯỜI DÙNG (FRONTEND NGINX APPS)
@@ -182,11 +255,18 @@ services:
       dockerfile: Dockerfile
     container_name: admin-frontend
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${ADMIN_FRONTEND_PORT:-5171}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       api-gateway:
-        condition: service_started
+        condition: service_healthy
     networks:
       - mc_music_network
 
@@ -196,11 +276,18 @@ services:
       dockerfile: Dockerfile
     container_name: artists-frontend
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${ARTISTS_FRONTEND_PORT:-5172}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       api-gateway:
-        condition: service_started
+        condition: service_healthy
     networks:
       - mc_music_network
 
@@ -210,11 +297,18 @@ services:
       dockerfile: Dockerfile
     container_name: users-frontend
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${USERS_FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       api-gateway:
-        condition: service_started
+        condition: service_healthy
     networks:
       - mc_music_network
 

@@ -1,0 +1,294 @@
+name: mc-music-platform-prod
+
+x-logging: &prod-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: postgres-db
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:-mc_music_db}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - ./database/init-docker.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-mc_music_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - mc_music_network
+
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: kafka
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 1024m
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      CLUSTER_ID: '4L6g3nShT-eMCtK--X86sw'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 15s
+    networks:
+      - mc_music_network
+
+  users-service:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/users-service:${IMAGE_TAG:-latest}
+    container_name: users-service
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 512m
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_users_schema
+      - DB_USERNAME=${DB_USERNAME:?DB_USERNAME is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - JWT_SECRET=${JWT_SECRET_USER:?JWT_SECRET_USER is required}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:?CLOUDINARY_CLOUD_NAME is required}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:?CLOUDINARY_API_KEY is required}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:?CLOUDINARY_API_SECRET is required}
+      - CATALOG_SERVICE_URL=http://catalog-service:8081
+      - ARTIST_SERVICE_URL=http://artists-service:8083
+      - KAFKA_SERVERS=kafka:29092
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  artists-service:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/artists-service:${IMAGE_TAG:-latest}
+    container_name: artists-service
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 512m
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_artists_schema
+      - DB_USERNAME=${DB_USERNAME:?DB_USERNAME is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - JWT_SECRET=${JWT_SECRET_ARTIST:?JWT_SECRET_ARTIST is required}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:?CLOUDINARY_CLOUD_NAME is required}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:?CLOUDINARY_API_KEY is required}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:?CLOUDINARY_API_SECRET is required}
+      - CATALOG_SERVICE_URL=http://catalog-service:8081
+      - KAFKA_SERVERS=kafka:29092
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  admin-service:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/admin-service:${IMAGE_TAG:-latest}
+    container_name: admin-service
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 512m
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_admin_schema
+      - DB_USERNAME=${DB_USERNAME:?DB_USERNAME is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - JWT_SECRET=${JWT_SECRET_ADMIN:?JWT_SECRET_ADMIN is required}
+      - JWT_ACCESS_TOKEN_EXPIRATION=${JWT_ACCESS_TOKEN_EXPIRATION:-3600000}
+      - JWT_REFRESH_TOKEN_EXPIRATION=${JWT_REFRESH_TOKEN_EXPIRATION:-604800000}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
+      - USERS_SERVICE_URL=http://users-service:8082
+      - ARTISTS_SERVICE_URL=http://artists-service:8083
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  catalog-service:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/catalog-service:${IMAGE_TAG:-latest}
+    container_name: catalog-service
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 768m
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres-db:5432/${DB_NAME:-mc_music_db}?currentSchema=mc_music_catalog_schema
+      - DB_USERNAME=${DB_USERNAME:?DB_USERNAME is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - JWT_SECRET_USER=${JWT_SECRET_USER:?JWT_SECRET_USER is required}
+      - JWT_SECRET_ARTIST=${JWT_SECRET_ARTIST:?JWT_SECRET_ARTIST is required}
+      - JWT_SECRET_ADMIN=${JWT_SECRET_ADMIN:?JWT_SECRET_ADMIN is required}
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:?CLOUDINARY_CLOUD_NAME is required}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:?CLOUDINARY_API_KEY is required}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:?CLOUDINARY_API_SECRET is required}
+      - ARTISTS_SERVICE_URL=http://artists-service:8083
+      - KAFKA_SERVERS=kafka:29092
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  api-gateway:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/api-gateway:${IMAGE_TAG:-latest}
+    container_name: api-gateway
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 384m
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SERVICE_URI_USERS=http://users-service:8082
+      - SERVICE_URI_CATALOG=http://catalog-service:8081
+      - SERVICE_URI_ARTISTS=http://artists-service:8083
+      - SERVICE_URI_ADMIN=http://admin-service:8084
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8686}:8686"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8686/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      users-service:
+        condition: service_healthy
+      artists-service:
+        condition: service_healthy
+      admin-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  admin-frontend:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/admin-frontend:${IMAGE_TAG:-latest}
+    container_name: admin-frontend
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:${ADMIN_FRONTEND_PORT:-5171}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  artists-frontend:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/artists-frontend:${IMAGE_TAG:-latest}
+    container_name: artists-frontend
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:${ARTISTS_FRONTEND_PORT:-5172}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+  users-frontend:
+    image: ${REGISTRY_PREFIX:-ghcr.io/manhcuong281207/mc-music}/users-frontend:${IMAGE_TAG:-latest}
+    container_name: users-frontend
+    restart: unless-stopped
+    logging: *prod-logging
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:${USERS_FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - mc_music_network
+
+networks:
+  mc_music_network:
+    name: mc_music_network
+    driver: bridge
+
+volumes:
+  postgres_data:
+    name: mc_music_postgres_data

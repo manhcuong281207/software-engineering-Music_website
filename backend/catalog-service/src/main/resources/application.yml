@@ -1,7 +1,8 @@
 server:
     port: ${SERVER_PORT:${PORT:8081}}
+    forward-headers-strategy: framework
     tomcat:
-        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:120000}
+        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:180000}
 spring:
     config:
         import: optional:file:.env[.properties]
@@ -45,3 +46,14 @@ artists:
 internal:
     api:
         secret: ${INTERNAL_API_SECRET}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health
+    endpoint:
+        health:
+            show-details: never
+            probes:
+                enabled: true

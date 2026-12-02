@@ -58,7 +58,7 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/artist/auth/**", "/api/artist/public/**", "/api/internal/**", "/error").permitAll()
+                .requestMatchers("/api/artist/auth/**", "/api/artist/public/**", "/api/internal/**", "/actuator/health", "/actuator/health/**", "/error").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(exceptions -> exceptions

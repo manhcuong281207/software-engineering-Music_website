@@ -1,5 +1,6 @@
 server:
   port: ${SERVER_PORT:${PORT:8082}}
+  forward-headers-strategy: framework
 spring:
   config:
     import: optional:file:.env[.properties]
@@ -35,7 +36,7 @@ catalog:
     url: ${CATALOG_SERVICE_URL:http://localhost:8081}
 artist:
   service:
-    url: ${ARTIST_SERVICE_URL:http://localhost:8083}
+    url: ${ARTIST_SERVICE_URL:${ARTISTS_SERVICE_URL:http://localhost:8083}}
 
 internal:
   api:
@@ -45,3 +46,14 @@ cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME}
   api-key: ${CLOUDINARY_API_KEY}
   api-secret: ${CLOUDINARY_API_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true

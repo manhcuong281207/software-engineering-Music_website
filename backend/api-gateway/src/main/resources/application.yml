@@ -1,7 +1,8 @@
 server:
     port: ${SERVER_PORT:${GATEWAY_PORT:8686}}
+    forward-headers-strategy: framework
     tomcat:
-        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:120000}
+        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:180000}
 spring:
     config:
         import: optional:file:.env[.properties]
@@ -19,3 +20,17 @@ service:
         catalog: ${SERVICE_URI_CATALOG:${CATALOG_SERVICE_URL:http://localhost:8081}}
         artists: ${SERVICE_URI_ARTISTS:${ARTISTS_SERVICE_URL:http://localhost:8083}}
         admin: ${SERVICE_URI_ADMIN:${ADMIN_SERVICE_URL:http://localhost:8084}}
+
+cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5171,http://localhost:5172,http://localhost:5173,http://127.0.0.1:5171,http://127.0.0.1:5172,http://127.0.0.1:5173}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health
+    endpoint:
+        health:
+            show-details: never
+            probes:
+                enabled: true
