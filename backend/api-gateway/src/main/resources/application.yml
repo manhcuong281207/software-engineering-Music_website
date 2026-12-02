@@ -1,21 +1,21 @@
 server:
-    port: ${SERVER_PORT}
+    port: ${SERVER_PORT:${GATEWAY_PORT:8686}}
     tomcat:
-        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT}
+        connection-timeout: ${SERVER_TOMCAT_CONNECTION_TIMEOUT:120000}
 spring:
     config:
         import: optional:file:.env[.properties]
     application:
-        name: ${SPRING_APPLICATION_NAME}
+        name: ${SPRING_APPLICATION_NAME:api-gateway}
     servlet:
         multipart:
-            enabled: ${SPRING_SERVLET_MULTIPART_ENABLED}
-            max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
-            max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
+            enabled: ${SPRING_SERVLET_MULTIPART_ENABLED:true}
+            max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:50MB}
+            max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:50MB}
 
 service:
     uri:
-        users: ${SERVICE_URI_USERS}
-        catalog: ${SERVICE_URI_CATALOG}
-        artists: ${SERVICE_URI_ARTISTS}
-        admin: ${SERVICE_URI_ADMIN}
+        users: ${SERVICE_URI_USERS:${USERS_SERVICE_URL:http://localhost:8082}}
+        catalog: ${SERVICE_URI_CATALOG:${CATALOG_SERVICE_URL:http://localhost:8081}}
+        artists: ${SERVICE_URI_ARTISTS:${ARTISTS_SERVICE_URL:http://localhost:8083}}
+        admin: ${SERVICE_URI_ADMIN:${ADMIN_SERVICE_URL:http://localhost:8084}}
