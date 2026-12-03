@@ -24,6 +24,7 @@ public class SongResponse {
     private LocalDateTime createdAt;
     private UUID albumId;
     private String albumTitle;
+    private Integer trackNumber;
     private List<SongArtistResponse> artists;
     private List<GenreResponse> genres;
 }

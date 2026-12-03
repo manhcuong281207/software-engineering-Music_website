@@ -89,6 +89,17 @@ public class ArtistCatalogController {
         return ResponseEntity.ok(ApiResponse.success(response, "Khôi phục album và các bài hát thành công"));
     }
 
+    @GetMapping("/albums/{albumId}/songs")
+    public ResponseEntity<ApiResponse<Page<SongResponse>>> getSongsByAlbum(
+            @PathVariable UUID albumId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        Sort sort = Sort.by(Sort.Order.asc("trackNumber"), Sort.Order.asc("createdAt"));
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<SongResponse> response = songService.getSongsByAlbumForArtist(albumId, getCurrentArtistId(), pageable);
+        return ResponseEntity.ok(ApiResponse.success(response, "Lấy danh sách bài hát trong album thành công"));
+    }
+
     @PostMapping("/albums/{albumId}/songs")
     public ResponseEntity<ApiResponse<Void>> addSongToAlbum(
             @PathVariable UUID albumId,

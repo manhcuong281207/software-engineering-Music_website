@@ -39,9 +39,10 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 | 1.11 | `PUT` | `/api/catalog/artist/albums/{id}` | Chỉnh sửa thông tin album (tên, cover, loại, ngày phát hành; status -> `PENDING`) |
 | 1.12 | `DELETE` | `/api/catalog/artist/albums/{id}` | Xóa mềm album (cascade xóa mềm toàn bộ bài hát trong album) |
 | 1.13 | `PUT` | `/api/catalog/artist/albums/{id}/restore` | Khôi phục album (cascade khôi phục toàn bộ bài hát trong album) |
-| 1.14 | `POST` | `/api/catalog/artist/albums/{albumId}/songs` | Thêm bài hát đã tải lên vào album |
-| 1.15 | `DELETE` | `/api/catalog/artist/albums/{albumId}/songs/{songId}` | Gỡ bài hát khỏi album (chuyển thành bài lẻ Single) |
-| 1.16 | `PUT` | `/api/catalog/artist/albums/{albumId}/songs/reorder` | Cập nhật lại số thứ tự (trackNumber) các bài trong album |
+| 1.14 | `GET` | `/api/catalog/artist/albums/{albumId}/songs` | Lấy danh sách bài hát trong album của tôi (mọi trạng thái, sort `trackNumber` ASC) |
+| 1.15 | `POST` | `/api/catalog/artist/albums/{albumId}/songs` | Thêm bài hát đã tải lên vào album |
+| 1.16 | `DELETE` | `/api/catalog/artist/albums/{albumId}/songs/{songId}` | Gỡ bài hát khỏi album (chuyển thành Single, đánh số lại `1..N`) |
+| 1.17 | `PUT` | `/api/catalog/artist/albums/{albumId}/songs/reorder` | Cập nhật lại số thứ tự (`trackNumber`) các bài trong album |
 
 ### 2. Dành cho Quản trị viên (Admin) - Yêu cầu Token `Role: ADMIN`
 | STT | HTTP Method | Endpoint qua Gateway | Tên API & Mục đích |
@@ -50,8 +51,26 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 | 2.2 | `PATCH` | `/api/catalog/admin/songs/{songId}/status` | Duyệt / Từ chối bài hát (`APPROVED`, `REJECTED`, `TAKEDOWN`) |
 | 2.3 | `GET` | `/api/catalog/admin/albums/pending` | Lấy danh sách album chờ duyệt (loại trừ album đã xóa mềm) |
 | 2.4 | `PATCH` | `/api/catalog/admin/albums/{albumId}/status` | Duyệt / Từ chối album (cascade cập nhật status toàn bộ bài hát) |
+| 2.5 | `GET` | `/api/catalog/admin/songs/{songId}/lyrics` | Lấy lời bài hát phục vụ kiểm duyệt (bao gồm bài chưa duyệt) |
+| 2.6 | `GET` | `/api/catalog/admin/albums/{albumId}/songs` | Lấy danh sách bài hát trong album phục vụ kiểm duyệt (sort `trackNumber` ASC) |
 
-### 3. Công khai (Public) - Không yêu cầu Token
+#### 2.5. Lấy Lời bài hát phục vụ Kiểm duyệt
+
+- **Method:** `GET`
+- **Endpoint:** `http://localhost:8686/api/catalog/admin/songs/{songId}/lyrics`
+- **Mô tả:** Lấy lời bài hát của bất kỳ bài hát nào (bao gồm bài đang `PENDING`/`REJECTED`) để Admin kiểm tra nội dung. Trả `data: null` nếu bài hát chưa có lời.
+
+---
+
+### 2.6. Lấy danh sách Bài hát trong Album phục vụ Kiểm duyệt
+
+- **Method:** `GET`
+- **Endpoint:** `http://localhost:8686/api/catalog/admin/albums/{albumId}/songs`
+- **Mô tả:** Lấy toàn bộ danh sách bài hát chưa xóa mềm (`isDeleted = false`) trong một album, tự động sắp xếp theo `trackNumber` tăng dần (`ASC`), sau đó `createdAt` tăng dần (`ASC`). Trả về mảng `List<SongResponse>` trong `data`.
+
+---
+
+## 3. Công khai (Public) - Không yêu cầu Token
 | STT | HTTP Method | Endpoint qua Gateway | Tên API & Mục đích |
 | :---: | :--- | :--- | :--- |
 | 3.1 | `GET` | `/api/catalog/public/songs` | Lấy danh sách bài hát công khai (đã duyệt & chưa bị xóa mềm) |
@@ -80,7 +99,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 
 - **Method:** `POST`
 - **Endpoint:** `http://localhost:8686/api/catalog/artist/songs`
-- **Mô tả:** Đăng tải một bài hát mới lên hệ thống. Trạng thái mặc định ban đầu là `PENDING`. Nếu bài hát thuộc một album mà không điền `trackNumber`, hệ thống sẽ tự động gán `trackNumber` theo thứ tự tiếp theo của album.
+- **Mô tả:** Đăng tải một bài hát mới lên hệ thống. Trạng thái mặc định ban đầu là `PENDING`. Nếu bài hát thuộc một album mà không điền `trackNumber`, hệ thống sẽ tự động gán `trackNumber` theo giá trị lớn nhất hiện có trong album + 1 (`MAX(track_number) + 1`).
 - **Content-Type:** `multipart/form-data`
 - **Body (Form Data):**
   - `title` (Text, Bắt buộc): Tên bài hát.
@@ -122,6 +141,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
       "createdAt": "2026-11-04T15:00:00",
       "albumId": "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e",
       "albumTitle": "Chúng Ta Của Hiện Tại",
+      "trackNumber": 1,
       "artists": [
         {
           "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
@@ -207,6 +227,9 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
           "status": "APPROVED",
           "isDeleted": false,
           "createdAt": "2026-08-01T10:00:00",
+          "albumId": null,
+          "albumTitle": null,
+          "trackNumber": null,
           "artists": [
             {
               "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
@@ -303,6 +326,9 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
       "status": "PENDING",
       "isDeleted": false,
       "createdAt": "2026-08-01T10:00:00",
+      "albumId": "c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f",
+      "albumTitle": "Album Mới 2026",
+      "trackNumber": 1,
       "artists": [
         {
           "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
@@ -400,6 +426,9 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
       "status": "APPROVED",
       "isDeleted": false,
       "createdAt": "2026-08-01T10:00:00",
+      "albumId": null,
+      "albumTitle": null,
+      "trackNumber": null,
       "artists": [
         {
           "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
@@ -782,11 +811,88 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 
 ---
 
-### 1.14. Thêm Bài hát vào Album
+### 1.14. Lấy danh sách Bài hát trong Album của tôi (Artist Album Songs)
+
+- **Method:** `GET`
+- **Endpoint:** `http://localhost:8686/api/catalog/artist/albums/{albumId}/songs`
+- **Mô tả:** Lấy danh sách toàn bộ bài hát chưa bị xóa mềm (`isDeleted = false`) thuộc một Album của nghệ sĩ đang đăng nhập (bao gồm cả các bài hát và album ở trạng thái `PENDING`, `APPROVED`, `REJECTED`, `TAKEDOWN`).
+  - **Thứ tự mặc định:** Tự động sắp xếp theo `trackNumber` tăng dần (`ASC`), sau đó `createdAt` tăng dần (`ASC`).
+- **Path Parameter:**
+  - `albumId` (UUID): ID của album thuộc quyền sở hữu của nghệ sĩ.
+- **Query Parameters:**
+  - `page` (Int, Tùy chọn): Số trang (Bắt đầu từ 0, mặc định: `0`).
+  - `size` (Int, Tùy chọn): Số bản ghi mỗi trang (Mặc định: `100`).
+- **Ví dụ Request cURL:**
+  ```bash
+  curl -X GET "http://localhost:8686/api/catalog/artist/albums/c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f/songs?page=0&size=100" \
+    -H "Authorization: Bearer <ACCESS_TOKEN_CỦA_ARTIST>"
+  ```
+- **Response JSON mẫu (200 OK):**
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "message": "Lấy danh sách bài hát trong album thành công",
+    "data": {
+      "content": [
+        {
+          "id": "e4f5a8a1-3b7c-4e89-9a1d-7201c13d3101",
+          "ownerId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+          "ownerName": "Sơn Tùng M-TP",
+          "title": "Chúng Ta Của Hiện Tại",
+          "durationSeconds": 302,
+          "audioUrl": "https://res.cloudinary.com/demo/video/upload/song.mp3",
+          "coverImage": "https://res.cloudinary.com/demo/image/upload/cover.jpg",
+          "explicit": false,
+          "playCount": 0,
+          "likeCount": 0,
+          "status": "PENDING",
+          "rejectionReason": null,
+          "isDeleted": false,
+          "createdAt": "2026-11-04T15:00:00",
+          "albumId": "c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f",
+          "albumTitle": "Chúng Ta",
+          "trackNumber": 1,
+          "artists": [
+            {
+              "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+              "artistName": "Sơn Tùng M-TP",
+              "role": "MAIN"
+            }
+          ],
+          "genres": [
+            {
+              "id": "8f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+              "name": "Pop"
+            }
+          ]
+        }
+      ],
+      "pageable": {
+        "pageNumber": 0,
+        "pageSize": 100
+      },
+      "totalElements": 1,
+      "totalPages": 1,
+      "last": true
+    },
+    "timestamp": "2026-11-04T15:39:30"
+  }
+  ```
+- **Mã lỗi thường gặp:**
+  | Mã lỗi | Nguyên nhân |
+  |---|---|
+  | `401 UNAUTHORIZED` | Thiếu hoặc sai Access Token của nghệ sĩ. |
+  | `403 FORBIDDEN` | Album không thuộc quyền sở hữu của nghệ sĩ đang đăng nhập. |
+  | `404 NOT FOUND` | Không tìm thấy album với `albumId` truyền vào. |
+
+---
+
+### 1.15. Thêm Bài hát vào Album
 
 - **Method:** `POST`
 - **Endpoint:** `http://localhost:8686/api/catalog/artist/albums/{albumId}/songs`
-- **Mô tả:** Đưa một bài hát đã đăng tải vào một Album. Nếu không truyền `trackNumber`, hệ thống sẽ tự sinh số thứ tự nằm ở cuối album.
+- **Mô tả:** Đưa một bài hát đã đăng tải vào một Album. Nếu không truyền `trackNumber`, hệ thống sẽ tự sinh theo `MAX(track_number) + 1` của các bài chưa xóa mềm trong album để tránh trùng số thứ tự.
 - **Path Parameter:**
   - `albumId` (UUID): ID của album.
 - **Body (JSON):**
@@ -816,11 +922,11 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 
 ---
 
-### 1.15. Gỡ Bài hát khỏi Album (Remove Song From Album)
+### 1.16. Gỡ Bài hát khỏi Album (Remove Song From Album)
 
 - **Method:** `DELETE`
 - **Endpoint:** `http://localhost:8686/api/catalog/artist/albums/{albumId}/songs/{songId}`
-- **Mô tả:** Gỡ một bài hát ra khỏi Album (chuyển bài hát thành Single độc lập). Tự động giảm `total_tracks` của album đi 1.
+- **Mô tả:** Gỡ một bài hát ra khỏi Album (chuyển bài hát thành Single độc lập, xóa `trackNumber`). Tự động giảm `total_tracks` của album đi 1 và chuẩn hóa lại `trackNumber` tuần tự `1..N` cho các bài hát còn lại trong album.
 - **Path Parameters:**
   - `albumId` (UUID): ID của album.
   - `songId` (UUID): ID của bài hát cần gỡ.
@@ -849,11 +955,11 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 
 ---
 
-### 1.16. Thay đổi Thứ tự Bài hát trong Album
+### 1.17. Thay đổi Thứ tự Bài hát trong Album
 
 - **Method:** `PUT`
 - **Endpoint:** `http://localhost:8686/api/catalog/artist/albums/{albumId}/songs/reorder`
-- **Mô tả:** Cập nhật lại số thứ tự (trackNumber) của nhiều bài hát cùng lúc. Dùng cho tính năng kéo thả trên Frontend.
+- **Mô tả:** Cập nhật lại số thứ tự (`trackNumber`) của nhiều bài hát cùng lúc. Dùng cho tính năng kéo thả sắp xếp tracklist trên Frontend. Giá trị `trackNumber` bắt buộc phải lớn hơn hoặc bằng `1` (trả `400 BAD REQUEST` nếu `< 1` hoặc `null`).
 - **Path Parameter:**
   - `albumId` (UUID): ID của album.
 - **Body (JSON):**
@@ -980,6 +1086,22 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 
 ---
 
+### 2.5. Lấy Lời bài hát phục vụ Kiểm duyệt
+
+- **Method:** `GET`
+- **Endpoint:** `http://localhost:8686/api/catalog/admin/songs/{songId}/lyrics`
+- **Mô tả:** Lấy lời bài hát của bất kỳ bài hát nào (bao gồm bài đang `PENDING`/`REJECTED`) để Admin kiểm tra nội dung. Trả `data: null` nếu bài hát chưa có lời.
+
+---
+
+### 2.6. Lấy danh sách Bài hát trong Album phục vụ Kiểm duyệt
+
+- **Method:** `GET`
+- **Endpoint:** `http://localhost:8686/api/catalog/admin/albums/{albumId}/songs`
+- **Mô tả:** Lấy toàn bộ danh sách bài hát chưa xóa mềm (`isDeleted = false`) trong một album, tự động sắp xếp theo `trackNumber` tăng dần (`ASC`), sau đó `createdAt` tăng dần (`ASC`). Trả về mảng `List<SongResponse>` trong `data`.
+
+---
+
 ## 3. Công khai (Public)
 
 **Yêu cầu:** Không cần Token. Mọi client kể cả khách chưa đăng nhập đều có thể gọi.
@@ -1000,7 +1122,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
   - `genreId` (UUID, Tùy chọn): Lọc bài hát theo Thể loại.
   - `page` (Int, Tùy chọn): Số trang (Mặc định: 0).
   - `size` (Int, Tùy chọn): Số lượng hiển thị mỗi trang (Mặc định: 10).
-  - `sort` (String, Tùy chọn): Sắp xếp kết quả. Mặc định: `createdAt,desc`. Các field hợp lệ: `playCount`, `likeCount`, `createdAt`, `title`.
+  - `sort` (String, Tùy chọn): Sắp xếp kết quả. Mặc định: `createdAt,desc`. Các field hợp lệ: `playCount`, `likeCount`, `createdAt`, `title`, `trackNumber`.
 
 ---
 
@@ -1033,7 +1155,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 - **Query Parameters:**
   - `page` (Int, Tùy chọn): Số trang (Mặc định: 0).
   - `size` (Int, Tùy chọn): Số lượng hiển thị mỗi trang (Mặc định: 10).
-  - `sort` (String, Tùy chọn): Sắp xếp kết quả (`playCount`, `likeCount`, `createdAt`, `title`). Mặc định: `createdAt,desc`.
+  - `sort` (String, Tùy chọn): Sắp xếp kết quả (`playCount`, `likeCount`, `createdAt`, `title`, `trackNumber`). Mặc định: `createdAt,desc`.
 
 ---
 
@@ -1057,7 +1179,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
 - **Query Parameters:**
   - `page` (Int, Tùy chọn): Số trang (Mặc định: 0).
   - `size` (Int, Tùy chọn): Số lượng hiển thị mỗi trang (Mặc định: 10).
-  - `sort` (String, Tùy chọn): Sắp xếp kết quả. Mặc định: `createdAt,desc`.
+  - `sort` (String, Tùy chọn): Sắp xếp kết quả (`trackNumber`, `playCount`, `likeCount`, `createdAt`, `title`). Nếu bỏ trống sẽ mặc định sắp xếp theo `trackNumber,asc` và `createdAt,asc` để phát chuẩn theo thứ tự tracklist của Album.
 
 ---
 
@@ -1085,6 +1207,7 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
     "createdAt": "2026-11-04T15:00:00",
     "albumId": "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e",
     "albumTitle": "Chúng Ta",
+    "trackNumber": 1,
     "artists": [
       {
         "artistId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
@@ -1184,6 +1307,9 @@ Base URL cho Catalog Service thông qua Gateway là: `http://localhost:8686/api/
           "status": "APPROVED",
           "isDeleted": false,
           "createdAt": "2026-01-01T00:00:00",
+          "albumId": null,
+          "albumTitle": null,
+          "trackNumber": null,
           "artists": [{ "artistId": "uuid", "artistName": "Sơn Tùng M-TP", "role": "MAIN" }],
           "genres": [{ "id": "uuid", "name": "V-Pop" }]
         }

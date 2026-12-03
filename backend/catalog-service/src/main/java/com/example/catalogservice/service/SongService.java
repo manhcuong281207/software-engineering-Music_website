@@ -133,10 +133,10 @@ public class SongService {
                         .orElseThrow(() -> new ResourceNotFoundException("Album không tồn tại"));
                 song.setAlbum(album);
 
-                // Tự động gán trackNumber nếu chưa có
+                // Tự động gán trackNumber theo max hiện có nếu chưa truyền
                 if (request.getTrackNumber() == null) {
-                    int currentTracks = songRepository.countByAlbumId(album.getId());
-                    song.setTrackNumber(currentTracks + 1);
+                    Integer maxTrack = songRepository.findMaxTrackNumberByAlbumId(album.getId());
+                    song.setTrackNumber((maxTrack != null ? maxTrack : 0) + 1);
                 } else {
                     song.setTrackNumber(request.getTrackNumber());
                 }
@@ -238,7 +238,8 @@ public class SongService {
                 if (request.getTrackNumber() != null) {
                     song.setTrackNumber(request.getTrackNumber());
                 } else {
-                    song.setTrackNumber(newAlbum.getTotalTracks());
+                    Integer maxTrack = songRepository.findMaxTrackNumberByAlbumId(newAlbum.getId());
+                    song.setTrackNumber((maxTrack != null ? maxTrack : 0) + 1);
                 }
             } else {
                 // Cùng album, cập nhật số thứ tự nếu có
@@ -496,7 +497,8 @@ public class SongService {
         if (request.getTrackNumber() != null) {
             song.setTrackNumber(request.getTrackNumber());
         } else {
-            song.setTrackNumber(album.getTotalTracks());
+            Integer maxTrack = songRepository.findMaxTrackNumberByAlbumId(albumId);
+            song.setTrackNumber((maxTrack != null ? maxTrack : 0) + 1);
         }
         
         songRepository.save(song);
@@ -511,7 +513,12 @@ public class SongService {
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa album này");
         }
 
+        List<Song> songsToUpdate = new java.util.ArrayList<>();
         for (AlbumSongReorderRequest.SongOrder order : request.getSongOrders()) {
+            if (order.getTrackNumber() == null || order.getTrackNumber() < 1) {
+                throw new BadRequestException("Số thứ tự bài hát (trackNumber) phải lớn hơn hoặc bằng 1");
+            }
+
             Song song = songRepository.findById(order.getSongId())
                     .orElseThrow(() -> new ResourceNotFoundException("Bài hát không tồn tại: " + order.getSongId()));
             
@@ -520,8 +527,22 @@ public class SongService {
             }
             
             song.setTrackNumber(order.getTrackNumber());
-            songRepository.save(song);
+            songsToUpdate.add(song);
         }
+        songRepository.saveAll(songsToUpdate);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<SongResponse> getSongsByAlbumForArtist(UUID albumId, UUID artistId, Pageable pageable) {
+        Album album = albumRepository.findById(albumId)
+                .orElseThrow(() -> new ResourceNotFoundException("Album không tồn tại với id: " + albumId));
+
+        if (!album.getOwnerId().equals(artistId)) {
+            throw new UnauthorizedAccessException("Bạn không có quyền xem danh sách bài hát của album này");
+        }
+
+        return songRepository.findByAlbumIdAndIsDeletedFalse(albumId, pageable)
+                .map(song -> modelMapper.map(song, SongResponse.class));
     }
 
     @Transactional(readOnly = true)
@@ -533,7 +554,7 @@ public class SongService {
 
     @Transactional(readOnly = true)
     public List<SongResponse> getSongsByAlbumForAdmin(UUID albumId) {
-        return songRepository.findByAlbumIdAndIsDeletedFalse(albumId).stream()
+        return songRepository.findByAlbumIdAndIsDeletedFalseOrderByTrackNumberAscCreatedAtAsc(albumId).stream()
                 .map(song -> modelMapper.map(song, SongResponse.class))
                 .collect(Collectors.toList());
     }

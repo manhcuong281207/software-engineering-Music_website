@@ -10,6 +10,8 @@ export const Modal = ({
   maxWidth = "max-w-lg",
   closeOnOverlayClick = true,
   showCloseButton = true,
+  disableBodyScroll = false,
+  bodyClassName = "",
   className = "",
 }) => {
   // Đóng modal khi nhấn phím ESC và khóa cuộn body khi mở modal
@@ -45,7 +47,9 @@ export const Modal = ({
 
       {/* Nội dung Hộp thoại Modal */}
       <div
-        className={`relative w-full ${maxWidth} bg-[#181818] rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.95)] z-10 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${className}`}
+        className={`relative w-full ${maxWidth} ${
+          disableBodyScroll ? "max-h-[90vh]" : ""
+        } bg-[#181818] rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.95)] z-10 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${className}`}
         role="dialog"
         aria-modal="true"
       >
@@ -79,7 +83,13 @@ export const Modal = ({
         )}
 
         {/* Thân Modal */}
-        <div className="p-6 overflow-y-auto max-h-[calc(85vh-120px)] scrollbar-thin">
+        <div
+          className={
+            disableBodyScroll
+              ? `flex-1 min-h-0 flex flex-col overflow-hidden p-6 pt-4 ${bodyClassName}`
+              : `p-6 overflow-y-auto max-h-[calc(85vh-120px)] scrollbar-thin ${bodyClassName}`
+          }
+        >
           {children}
         </div>
       </div>

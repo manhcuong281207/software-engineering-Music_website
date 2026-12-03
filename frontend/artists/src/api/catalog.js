@@ -231,7 +231,19 @@ export const getPublicAlbumByIdApi = async (albumId) => {
 };
 
 /**
- * Lấy danh sách bài hát thuộc một Album
+ * Lấy danh sách bài hát thuộc một Album dành cho Nghệ sĩ chủ sở hữu
+ * (bao gồm cả bài đang chờ duyệt/từ chối và đã sắp xếp theo trackNumber tăng dần)
+ * @param {string} albumId - UUID album
+ * @param {Object} params - { page, size }
+ * @returns {Promise<Object>} ApiResponse chứa Page<SongResponse>
+ */
+export const getArtistAlbumSongsApi = async (albumId, params = { page: 0, size: 100 }) => {
+  const response = await api.get(`/catalog/artist/albums/${albumId}/songs`, { params });
+  return response.data;
+};
+
+/**
+ * Lấy danh sách bài hát thuộc một Album (Public)
  * @param {string} albumId - UUID album
  * @param {Object} params - { page, size, sort }
  * @returns {Promise<Object>} ApiResponse chứa Page<SongResponse>
@@ -280,6 +292,7 @@ export {
   reorderSongsInAlbumApi as reorderAlbumSongs,
   getPublicGenresApi as getGenres,
   getPublicAlbumByIdApi as getAlbumById,
+  getArtistAlbumSongsApi as getArtistAlbumSongs,
   getSongsByAlbumApi as getAlbumSongs,
   getPublicSongByIdApi as getSongById,
   getSongLyricsApi as getLyrics,
