@@ -38,7 +38,7 @@ export const AlbumPage = () => {
   // ─── Fetch danh sách bài hát ─────────────────────────────────────────────
   const { data: songsData, isLoading } = useQuery({
     queryKey: ["albumSongs", albumId],
-    queryFn: () => getAlbumSongs(albumId, { size: 50, sort: "createdAt,asc" }),
+    queryFn: () => getAlbumSongs(albumId, { size: 50, sort: "trackNumber,asc" }),
     enabled: !!albumId,
   });
 

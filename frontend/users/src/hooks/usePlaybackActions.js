@@ -56,7 +56,7 @@ export const usePlaybackActions = () => {
       try {
         const res = await getAlbumSongs(albumId, {
           size: 50,
-          sort: "createdAt,asc",
+          sort: "trackNumber,asc",
         });
         const songs = res?.data?.content || [];
         if (songs.length > 0) {
