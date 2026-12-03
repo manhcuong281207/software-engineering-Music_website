@@ -4,7 +4,9 @@ import com.example.catalogservice.client.ArtistServiceClient;
 import com.example.catalogservice.exception.BadRequestException;
 import com.example.catalogservice.exception.ResourceNotFoundException;
 import com.example.catalogservice.exception.UnauthorizedAccessException;
+import com.example.catalogservice.model.dto.request.AlbumSongReorderRequest;
 import com.example.catalogservice.model.dto.response.SongResponse;
+import com.example.catalogservice.model.entity.Album;
 import com.example.catalogservice.model.entity.Song;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -180,6 +182,60 @@ class SongServiceTest {
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getTitle()).isEqualTo("Âm Thầm Bên Em");
         verify(songRepository).findByOwnerIdWithFilters(artistId, "APPROVED", false, "Âm Thầm", pageable);
+    }
+
+    @Test
+    @DisplayName("Nghệ sĩ đổi thứ tự bài hát trong album thành công và lưu trackNumber mới")
+    void shouldReorderSongsInAlbumSuccessfully() {
+        UUID albumId = UUID.randomUUID();
+        Album album = Album.builder().id(albumId).ownerId(artistId).title("Sky Tour").build();
+        UUID song2Id = UUID.randomUUID();
+        Song song1 = Song.builder().id(songId).ownerId(artistId).album(album).title("Track 1").trackNumber(1).isDeleted(false).build();
+        Song song2 = Song.builder().id(song2Id).ownerId(artistId).album(album).title("Track 2").trackNumber(2).isDeleted(false).build();
+
+        AlbumSongReorderRequest.SongOrder order1 = new AlbumSongReorderRequest.SongOrder();
+        order1.setSongId(song2Id);
+        order1.setTrackNumber(1);
+        AlbumSongReorderRequest.SongOrder order2 = new AlbumSongReorderRequest.SongOrder();
+        order2.setSongId(songId);
+        order2.setTrackNumber(2);
+
+        AlbumSongReorderRequest request = new AlbumSongReorderRequest();
+        request.setSongOrders(List.of(order1, order2));
+
+        when(albumRepository.findById(albumId)).thenReturn(Optional.of(album));
+        when(songRepository.findById(song2Id)).thenReturn(Optional.of(song2));
+        when(songRepository.findById(songId)).thenReturn(Optional.of(song1));
+
+        songService.reorderSongsInAlbum(albumId, request, artistId);
+
+        assertThat(song2.getTrackNumber()).isEqualTo(1);
+        assertThat(song1.getTrackNumber()).isEqualTo(2);
+        verify(songRepository).saveAll(List.of(song2, song1));
+    }
+
+    @Test
+    @DisplayName("Nghệ sĩ lấy danh sách bài hát trong album của mình bao gồm bài chờ duyệt và có trackNumber")
+    void shouldGetSongsByAlbumForArtistSuccessfully() {
+        UUID albumId = UUID.randomUUID();
+        Album album = Album.builder().id(albumId).ownerId(artistId).title("Sky Tour").status("PENDING").build();
+        sampleSong.setAlbum(album);
+        sampleSong.setTrackNumber(3);
+
+        Pageable pageable = PageRequest.of(0, 100);
+        Page<Song> songPage = new PageImpl<>(List.of(sampleSong));
+        SongResponse songResponse = new SongResponse();
+        songResponse.setId(songId);
+        songResponse.setTrackNumber(3);
+
+        when(albumRepository.findById(albumId)).thenReturn(Optional.of(album));
+        when(songRepository.findByAlbumIdAndIsDeletedFalse(albumId, pageable)).thenReturn(songPage);
+        when(modelMapper.map(sampleSong, SongResponse.class)).thenReturn(songResponse);
+
+        Page<SongResponse> result = songService.getSongsByAlbumForArtist(albumId, artistId, pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).getTrackNumber()).isEqualTo(3);
     }
 }
 

@@ -19,6 +19,7 @@ public interface SongRepository extends JpaRepository<Song, UUID> {
     Page<Song> findByOwnerIdAndStatusAndIsDeletedFalse(UUID ownerId, String status, Pageable pageable);
     Page<Song> findByOwnerIdAndStatusAndIsDeleted(UUID ownerId, String status, Boolean isDeleted, Pageable pageable);
     Page<Song> findByAlbumIdAndStatusAndIsDeletedFalse(UUID albumId, String status, Pageable pageable);
+    Page<Song> findByAlbumIdAndIsDeletedFalse(UUID albumId, Pageable pageable);
     List<Song> findByStatusAndIsDeletedFalse(String status);
     List<Song> findByStatus(String status);
     Page<Song> findByStatus(String status, Pageable pageable);
@@ -26,7 +27,11 @@ public interface SongRepository extends JpaRepository<Song, UUID> {
     List<Song> findByAlbumId(UUID albumId);
     long countByAlbumIdAndStatus(UUID albumId, String status);
     List<Song> findByAlbumIdAndIsDeletedFalse(UUID albumId);
+    List<Song> findByAlbumIdAndIsDeletedFalseOrderByTrackNumberAscCreatedAtAsc(UUID albumId);
     long countByAlbumIdAndIsDeletedFalse(UUID albumId);
+
+    @Query("SELECT COALESCE(MAX(s.trackNumber), 0) FROM Song s WHERE s.album.id = :albumId AND s.isDeleted = false")
+    Integer findMaxTrackNumberByAlbumId(@Param("albumId") UUID albumId);
     Page<Song> findByStatusAndIsDeletedFalse(String status, Pageable pageable);
 
     @org.springframework.data.jpa.repository.Modifying

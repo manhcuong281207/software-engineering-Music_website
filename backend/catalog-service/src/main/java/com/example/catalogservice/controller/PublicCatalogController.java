@@ -24,7 +24,7 @@ public class PublicCatalogController {
 
     // Whitelist các field được phép sort để tránh SQL Injection qua tên field
     private static final Set<String> SONG_SORTABLE_FIELDS = Set.of(
-            "playCount", "likeCount", "createdAt", "title"
+            "playCount", "likeCount", "createdAt", "title", "trackNumber"
     );
     private static final Set<String> ALBUM_SORTABLE_FIELDS = Set.of(
             "likeCount", "createdAt", "title", "releaseDate", "totalTracks"
@@ -146,7 +146,10 @@ public class PublicCatalogController {
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        Sort resolvedSort = buildSafeSort(sort, SONG_SORTABLE_FIELDS, "createdAt");
+        Sort resolvedSort = (sort == null || sort.isBlank())
+                ? Sort.by(Sort.Order.asc("trackNumber"), Sort.Order.asc("createdAt"))
+                : buildSafeSort(sort, SONG_SORTABLE_FIELDS, "trackNumber")
+                        .and(Sort.by(Sort.Order.asc("createdAt")));
         Pageable pageable = PageRequest.of(page, size, resolvedSort);
         Page<SongResponse> songs = publicCatalogService.getSongsByAlbum(albumId, pageable);
         return ResponseEntity.ok(ApiResponse.success(songs, "Lấy danh sách bài hát trong album thành công"));

@@ -192,6 +192,18 @@ public class AlbumService {
         song.setTrackNumber(null);
         songRepository.save(song);
 
+        // Chuẩn hóa lại số thứ tự 1..N cho các bài hát còn lại trong album
+        List<Song> remainingSongs = songRepository.findByAlbumIdAndIsDeletedFalseOrderByTrackNumberAscCreatedAtAsc(albumId)
+                .stream()
+                .filter(s -> !s.getId().equals(songId))
+                .collect(Collectors.toList());
+        for (int i = 0; i < remainingSongs.size(); i++) {
+            remainingSongs.get(i).setTrackNumber(i + 1);
+        }
+        if (!remainingSongs.isEmpty()) {
+            songRepository.saveAll(remainingSongs);
+        }
+
         // Giảm total_tracks của album
         album.setTotalTracks(Math.max(0, album.getTotalTracks() - 1));
         albumRepository.save(album);
